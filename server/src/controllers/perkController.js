@@ -70,8 +70,40 @@ export async function createPerk(req, res, next) {
 // TODO
 // Update an existing perk by ID and validate only the fields that are being updated 
 export async function updatePerk(req, res, next) {
-  
+  try {
+    const updatedPerk = await Perk.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { 
+        new: true,           // Return the updated document
+        runValidators: true  // Run Mongoose schema validation
+      }
+    );
+
+    if (!updatedPerk) return res.status(404).json({ message: 'Perk not found' });
+    
+    res.json({ perk: updatedPerk });
+  } catch (err) {
+    // Handle validation errors from Mongoose
+    if (err.name === 'ValidationError') {
+      const errors = Object.values(err.errors).map(e => e.message);
+      return res.status(400).json({ message: errors.join(', ') });
+    }
+    
+    // Handle duplicate key error (title + merchant combination)
+    if (err.code === 11000) {
+      return res.status(409).json({ message: 'Duplicate perk for this merchant' });
+    }
+    
+    // Handle invalid ObjectId format
+    if (err.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid perk ID format' });
+    }
+    
+    next(err);
+  }
 }
+
 
 
 // Delete a perk by ID
